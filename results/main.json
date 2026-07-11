@@ -1,0 +1,127 @@
+{
+  "headline": "Attention-MASS is the right objective for KV eviction. Against an exact brute-force-optimal K-subset oracle on Qwen2.5, mass-based top-K (the H2O/SnapKV/Quest rule) is near-optimal at reconstructing the renormalized attention OUTPUT (~10% relative gap to optimum); the intuitive value-norm-aware fix (score=w*||v||) HURTS on the deployed renormalized objective (up to -17% on 0.5B) and downstream (+55% next-token KL). It wins only the NON-renormalized masked-sum -- the wrong objective, which is why the intuition is a trap. Vindicates the field's mass heuristic against an exact oracle.",
+  "ground_truth_anchor": "recomputed sum_j w_ij v_j == model attention output, rel-L2 0.00e+00",
+  "oracle_independent_verify": "vectorized numpy optimum == code-disjoint pure-python optimum to 6.66e-12 over 200 random cases",
+  "renormalized_deployed": {
+    "1.5b_n16_k25": {
+      "A_mass": 0.28492687860163185,
+      "B_valnorm": 0.29316824864750235,
+      "C_optimal": 0.2591221429225196,
+      "D_streamingllm": 0.49141702453597463,
+      "B_vs_A_pct": -2.892450893477516,
+      "B_vs_A_ci95_pct": [
+        -5.394916379286156,
+        -0.71055793391501
+      ],
+      "mass_gap_to_optimal_pct": 9.958522026744788
+    },
+    "1.5b_n16_k50": {
+      "A_mass": 0.11870690135107985,
+      "B_valnorm": 0.11704765926412594,
+      "C_optimal": 0.10449239272877946,
+      "D_streamingllm": 0.30172968689696944,
+      "B_vs_A_pct": 1.3977637930642661,
+      "B_vs_A_ci95_pct": [
+        -0.14921131540455546,
+        2.8133064129411696
+      ],
+      "mass_gap_to_optimal_pct": 13.603390879559619
+    },
+    "0.5b_n16_k25": {
+      "A_mass": 0.30803563569262765,
+      "B_valnorm": 0.36112303095493814,
+      "C_optimal": 0.27678580458081076,
+      "D_streamingllm": 0.6241835292900146,
+      "B_vs_A_pct": -17.234173293924847,
+      "B_vs_A_ci95_pct": [
+        -21.860047048072992,
+        -12.860975387540938
+      ],
+      "mass_gap_to_optimal_pct": 11.290257879787013
+    },
+    "1.5b_n20_k25": {
+      "A_mass": 0.24295957440951219,
+      "B_valnorm": 0.24705338747608602,
+      "C_optimal": 0.21878563471650067,
+      "D_streamingllm": 0.5158025258583162,
+      "B_vs_A_pct": -1.6849770487635363,
+      "B_vs_A_ci95_pct": [
+        -3.9069411606735076,
+        0.4702523535838004
+      ],
+      "mass_gap_to_optimal_pct": 11.049143936865757
+    }
+  },
+  "nonrenormalized_masked_sum": {
+    "1.5b_n16_k25": {
+      "B_vs_A_pct": 3.525945705658884
+    },
+    "1.5b_n16_k50": {
+      "B_vs_A_pct": 4.0344579779063245
+    },
+    "0.5b_n16_k25": {
+      "B_vs_A_pct": 8.97338294866097
+    },
+    "1.5b_n20_k25": {
+      "B_vs_A_pct": 1.9790084237543026
+    }
+  },
+  "downstream_P5": {
+    "mean_kl": {
+      "A_mass": 0.0010199071898947902,
+      "B_valnorm": 0.0015763544049036682,
+      "D_streamingllm": 0.0029058795412121676
+    },
+    "B_vs_A_pct": -54.55861283478931,
+    "L2_ranking_tracks_downstream": true,
+    "full_recon_sanity_max_kl": 1.4239707013530278e-07
+  },
+  "sinks": {
+    "1.5b_n16_k25": {
+      "top3_by_mass_frac": 0.8166666666666667,
+      "below_median_contrib_frac": 0.12708333333333333
+    },
+    "1.5b_n16_k50": {
+      "top3_by_mass_frac": 0.8166666666666667,
+      "below_median_contrib_frac": 0.12708333333333333
+    },
+    "0.5b_n16_k25": {
+      "top3_by_mass_frac": 0.8107142857142857,
+      "below_median_contrib_frac": 0.1125
+    },
+    "1.5b_n20_k25": {
+      "top3_by_mass_frac": 0.7958333333333333,
+      "below_median_contrib_frac": 0.11666666666666667
+    }
+  },
+  "predictions": {
+    "P1_valuenorm_wins": {
+      "predicted": ">=15% better",
+      "observed_1.5b": -2.892450893477516,
+      "observed_0.5b": -17.234173293924847,
+      "FALSIFIED": true,
+      "note": "value-norm is WORSE, not better (up to -17% on 0.5B); mass vindicated"
+    },
+    "P2_closes_gap": {
+      "gapB_over_gapA_1.5b": 1.3193743252538508,
+      "FALSIFIED": true,
+      "note": "B widens the gap to optimal (1.32x A's), not closes it"
+    },
+    "P3_sinks_low_contrib": {
+      "top3_by_mass": 0.8,
+      "below_median_contrib": 0.12,
+      "FALSIFIED": true,
+      "note": "sinks are high-mass AND high-contribution (only ~12% below median) -- confirms the sink value is load-bearing, not a low-value no-op"
+    },
+    "P4_cv_mechanism": {
+      "NA": true,
+      "note": "moot -- value-norm provides no win to mechanize on the deployed objective"
+    },
+    "P5_L2_tracks_downstream": {
+      "supported": true,
+      "note": "downstream next-token KL ordering A<B<D matches L2 ordering; value-norm +55% KL, StreamingLLM worst; full-recon sanity KL 1.4e-7"
+    }
+  },
+  "capacity_effect": "value-norm hurts MORE on the smaller 0.5B (-17% L2) than 1.5B (-2 to -3%) -- selection-objective mismatch is capacity-dependent.",
+  "scope": "Renormalized attention-output reconstruction (what deployed eviction computes) is primary; downstream verified at a single-layer last-query intervention (n=24 cells). Per-head exact oracle for n<=20; larger-n eviction dynamics over full generation are future work."
+}
