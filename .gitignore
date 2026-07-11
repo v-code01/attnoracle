@@ -1,0 +1,8 @@
+swvenv
+models/
+*.gguf
+corpus/
+results/*.log
+__pycache__/
+*.pyc
+run_*.sh
