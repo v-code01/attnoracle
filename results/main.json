@@ -1,5 +1,5 @@
 {
-  "headline": "Attention-MASS is the right objective for KV eviction. Against an exact brute-force-optimal K-subset oracle on Qwen2.5, mass-based top-K (the H2O/SnapKV/Quest rule) is near-optimal at reconstructing the renormalized attention OUTPUT (~10% relative gap to optimum); the intuitive value-norm-aware fix (score=w*||v||) HURTS on the deployed renormalized objective (up to -17% on 0.5B) and downstream (+55% next-token KL). It wins only the NON-renormalized masked-sum -- the wrong objective, which is why the intuition is a trap. Vindicates the field's mass heuristic against an exact oracle.",
+  "headline": "The intuitive value-norm KV-eviction fix (score=w*||v||) is a TRAP: on the deployed renormalized attention-output objective it does NOT beat attention-mass (worse at small n/tight budget: -2.9% @n16, -17% on 0.5B; wash by n=20-24), and +55% downstream KL -- because w*||v|| optimizes the NON-renormalized masked-sum, not what eviction computes. But mass is NOT globally optimal either: its gap to the exact brute-force optimum GROWS with context (10%@n16 -> 16%@n24), so headroom above mass widens with n and the value-norm rule doesn't fill it. Scope: exact per-head oracle at SHORT context n<=24, one query position; no deployment-scale (n=10^2-10^4) claim. Sinks are high-mass AND high-contribution (P3 falsified). All 5 pre-reg predictions FALSIFIED; durable finding is the negative-with-mechanism (value-norm=wrong objective) + the disclosed n-trend.",
   "ground_truth_anchor": "recomputed sum_j w_ij v_j == model attention output, rel-L2 0.00e+00",
   "oracle_independent_verify": "vectorized numpy optimum == code-disjoint pure-python optimum to 6.66e-12 over 200 random cases",
   "renormalized_deployed": {
@@ -74,7 +74,9 @@
     },
     "B_vs_A_pct": -54.55861283478931,
     "L2_ranking_tracks_downstream": true,
-    "full_recon_sanity_max_kl": 1.4239707013530278e-07
+    "full_recon_sanity_max_kl": 1.4239707013530278e-07,
+    "spearman_L2_vs_KL": 0.12447745835745064,
+    "rho_gt0.7_prereg": false
   },
   "sinks": {
     "1.5b_n16_k25": {
@@ -118,10 +120,30 @@
       "note": "moot -- value-norm provides no win to mechanize on the deployed objective"
     },
     "P5_L2_tracks_downstream": {
-      "supported": true,
-      "note": "downstream next-token KL ordering A<B<D matches L2 ordering; value-norm +55% KL, StreamingLLM worst; full-recon sanity KL 1.4e-7"
+      "predicted": "Spearman rho>0.7",
+      "observed_rho": 0.12,
+      "FALSIFIED": true,
+      "note": "mean method ordering A<B<D holds in downstream KL, but per-cell L2<->KL Spearman only 0.12 (<<0.7) -> L2 is a directional mean proxy, not a per-cell one"
     }
   },
   "capacity_effect": "value-norm hurts MORE on the smaller 0.5B (-17% L2) than 1.5B (-2 to -3%) -- selection-objective mismatch is capacity-dependent.",
-  "scope": "Renormalized attention-output reconstruction (what deployed eviction computes) is primary; downstream verified at a single-layer last-query intervention (n=24 cells). Per-head exact oracle for n<=20; larger-n eviction dynamics over full generation are future work."
+  "scope": "Exact per-head oracle, SHORT context (n<=24 candidates, single query position), Qwen2.5-0.5B/1.5B. Renormalized objective primary. NO deployment-scale (long-context) claim; the disclosed n-trend (gap grows with n) is the explicit reason. Downstream = single-layer single-position (n=24 cells).",
+  "n_trend_1.5b_k25": {
+    "n16": {
+      "mass_gap_pct": 10.0,
+      "B_vs_A_pct": -2.9,
+      "ci_excl_0": true
+    },
+    "n20": {
+      "mass_gap_pct": 11.0,
+      "B_vs_A_pct": -1.7,
+      "ci_excl_0": false
+    },
+    "n24": {
+      "mass_gap_pct": 15.8,
+      "B_vs_A_pct": -0.8,
+      "ci_excl_0": false
+    },
+    "note": "mass gap to optimal GROWS with n; value-norm penalty decays to non-significant -> no vindication at scale"
+  }
 }

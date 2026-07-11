@@ -48,12 +48,27 @@ def run():
             klf=kl_for("full")  # sanity: replacing with full recon -> ~0 KL
             rows.append({"L":L,"p":pi,"kl_full_sanity":klf,"kl_A":kl_for("A"),"kl_B":kl_for("B"),"kl_D":kl_for("D")})
     A=np.array([r["kl_A"] for r in rows]); B=np.array([r["kl_B"] for r in rows]); Dd=np.array([r["kl_D"] for r in rows])
+    # P5 pre-registered test: Spearman between per-cell L2 recon error and downstream KL, pooled over methods+cells
+    import json as _j
+    orc={t:_j.load(open(f"results/oracle_{t}.json")) for t in ["1.5b_n16_k25"]}["1.5b_n16_k25"]["rows"]
+    l2={(r["L"],r["p"]):r for r in orc}
+    xs=[]; ys=[]
+    for r in rows:
+        key=(r["L"],r["p"])
+        if key in l2:
+            for m_ in ["A","B","D"]:
+                xs.append(l2[key][f"err{m_}"]); ys.append(r[f"kl_{m_}"])
+    def spear(a,b):
+        a=np.asarray(a);b=np.asarray(b);ra=a.argsort().argsort().astype(float);rb=b.argsort().argsort().astype(float)
+        ra-=ra.mean();rb-=rb.mean();return float((ra*rb).sum()/(np.sqrt((ra**2).sum()*(rb**2).sum())+1e-12))
+    rho=spear(xs,ys) if xs else 0.0
     san=np.array([r["kl_full_sanity"] for r in rows])
     res={"n_cells":len(rows),"kl_full_sanity_max":float(san.max()),
          "mean_kl":{"A_mass":float(A.mean()),"B_valnorm":float(B.mean()),"D_streamingllm":float(Dd.mean())},
          "downstream_B_vs_A_pct":float(100*(1-B.mean()/A.mean())),
          "mass_beats_valnorm_downstream":bool(A.mean()<B.mean()),
-         "L2_ranking_tracks_downstream":bool(A.mean()<B.mean()<Dd.mean())}
+         "L2_ranking_tracks_downstream":bool(A.mean()<B.mean()<Dd.mean()),
+         "P5_spearman_L2_vs_KL":rho,"P5_rho_gt0.7":bool(rho>0.7),"n_paired":len(xs)}
     json.dump({"summary":res,"rows":rows},open("results/downstream.json","w"),default=float)
     print(json.dumps(res,indent=2))
 
